@@ -1,3 +1,10 @@
+## 3.3.4
+
+- `DOMGeneratorWebImpl.cancelEventSubscriptions` and `DOMGeneratorDartHTMLImpl.cancelEventSubscriptions`: cancel any
+  `StreamSubscription`. Only the ones of mouse events were cancelled (with `package:web`, of any JS object, as the
+  extension types are erased): another subscription mapped to an element (`DOMTreeMap.mapSubscriptions`) continued
+  active after `cancelSubscriptions`, `dispose` or the purge of its element, and kept its listener in memory.
+
 ## 3.3.3
 
 - Dependencies:

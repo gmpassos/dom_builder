@@ -517,7 +517,9 @@ class DOMGeneratorDartHTMLImpl extends DOMGeneratorDartHTML<Node> {
     var cancelFutures = <Future>[];
 
     for (var subscription in subscriptions) {
-      if (subscription is StreamSubscription<MouseEvent>) {
+      // Of any type: not only DOM events can be mapped to an element
+      // (see `DOMTreeMap.mapSubscriptions`).
+      if (subscription is StreamSubscription) {
         var f = subscription.cancel();
         cancelFutures.add(f);
       }
