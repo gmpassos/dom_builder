@@ -675,18 +675,9 @@ void main() {
       expect(_get(['f', 'any', 'x'], ctx), isFalse);
     });
 
-    test(
-      '{{f.name}} with a Function() or Function(Map?) context',
-      skip:
-          'Bug (pre-existing): `DOMTemplateVariable._get` (lib/src/'
-          'dom_builder_template.dart:603) calls any `Function` context '
-          'dynamically with the String key, so a `Function()` throws '
-          'NoSuchMethodError and a `Function(Map?)` throws a TypeError '
-          'instead of resolving to null.',
-      () {
-        expect(_build('[{{f.name}}]', {'f': () => 'x'}), equals('[]'));
-        expect(_build('[{{f.name}}]', {'f': (Map? m) => 'x'}), equals('[]'));
-      },
-    );
+    test('{{f.name}} with a Function() or Function(Map?) context', () {
+      expect(_build('[{{f.name}}]', {'f': () => 'x'}), equals('[]'));
+      expect(_build('[{{f.name}}]', {'f': (Map? m) => 'x'}), equals('[]'));
+    });
   });
 }
