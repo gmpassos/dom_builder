@@ -204,17 +204,11 @@ void main() {
       expect(() => css.put('margin', 123), throwsStateError);
     });
 
-    test(
-      'put with an unparseable typed value does not throw a TypeError',
-      () {
-        var css = CSS();
-        css.put('color', 'not-a-color');
-        expect(css.color, isNull);
-      },
-      skip:
-          'Bug: CSSEntry.from casts the null parse result with `as V` '
-          '(non-nullable), throwing a TypeError',
-    );
+    test('put with an unparseable typed value does not throw a TypeError', () {
+      var css = CSS();
+      css.put('color', 'not-a-color');
+      expect(css.color, isNull);
+    });
 
     test('put null removes the entry', () {
       var css = CSS('color: red; margin: 1px');
@@ -402,18 +396,17 @@ void main() {
       );
     });
 
-    test(
-      'whitespace before the colon is ignored',
-      () {
-        var e = CSSEntry.parse('width : 10px')!;
-        expect(e.value, equals(CSSLength(10)));
-        expect(CSS('width : 10px').toString(), equals('width: 10px'));
-      },
-      skip:
-          'Bug: CSSEntry.parse takes the value from `idx + 1`, assuming the '
-          'delimiter match is one char; with a space before ":" the value '
-          'becomes ": 10px" and parses to null (`width: initial`)',
-    );
+    test('whitespace before the colon is ignored', () {
+      var e = CSSEntry.parse('width : 10px')!;
+      expect(e.value, equals(CSSLength(10)));
+      expect(CSS('width : 10px').toString(), equals('width: 10px'));
+    });
+
+    test('an unparseable original value keeps the resolved one', () {
+      var css = CSS('width: 300px /* DOMContext-original-value: wide */');
+      expect(css.width!.value, equals(CSSLength(300)));
+      expect(css.toString(), contains('DOMContext-original-value: wide'));
+    });
   });
 
   group('CSSValue', () {
@@ -621,28 +614,53 @@ void main() {
       expect(a == c, isFalse);
     });
 
-    test(
-      'leading negative number is not split as subtraction',
-      () {
-        var calc = CSSCalc.parse('calc(-10px)')!;
-        expect(calc.hasOperation, isFalse);
-        expect(calc.toString(), equals('calc(-10px)'));
-      },
-      skip:
-          'Bug: patternExpressionOperation splits on the leading "-", '
-          'producing `calc( - 10px)`',
-    );
+    test('leading negative number is not split as subtraction', () {
+      var calc = CSSCalc.parse('calc(-10px)')!;
+      expect(calc.hasOperation, isFalse);
+      expect(calc.toString(), equals('calc(-10px)'));
+    });
 
-    test(
-      'hyphenated identifiers are not split as subtraction',
-      () {
-        var calc = CSSCalc.parse('calc(var(--gap) * 2)')!;
-        expect(calc.toString(), equals('calc(var(--gap) * 2)'));
-      },
-      skip:
-          'Bug: patternExpressionOperation splits on the first "-" inside '
-          '`var(--gap)`, producing `calc(var( - -gap) * 2)`',
-    );
+    test('hyphenated identifiers are not split as subtraction', () {
+      var calc = CSSCalc.parse('calc(var(--gap) * 2)')!;
+      expect(calc.toString(), equals('calc(var(--gap) * 2)'));
+    });
+
+    test('the operator is the first one outside parentheses', () {
+      void check(String calc, String a, CalcOperation op, String b) {
+        var parsed = CSSCalc.parse('calc($calc)')!;
+        expect(
+          [parsed.a, parsed.operation, parsed.b],
+          equals([a, op, b]),
+          reason: calc,
+        );
+      }
+
+      check('-10px + 5px', '-10px', CalcOperation.sum, '5px');
+      check('  -10px*2 ', '-10px', CalcOperation.multiply, '2');
+      check('10px - -5px', '10px', CalcOperation.subtract, '-5px');
+      check('(1px + 2px) * 3', '(1px + 2px)', CalcOperation.multiply, '3');
+      check('1px + 2px - 3px', '1px', CalcOperation.sum, '2px - 3px');
+      check(
+        'max(1px, (2px - 1px)) / 2',
+        'max(1px, (2px - 1px))',
+        CalcOperation.divide,
+        '2',
+      );
+      check('fit-content - 1px', 'fit-content', CalcOperation.subtract, '1px');
+
+      expect(CSS('width: calc(-10px + 4px)').toString(), 'width: -6px');
+      expect(CSS('width: calc(-10px)').toString(), equals('width: -10px'));
+    });
+
+    test('the case of a custom property name is kept', () {
+      for (var f in ['calc(var(--Gap) * 2)', 'max(var(--Gap), 2px)']) {
+        expect(CSS('width: $f').toString(), equals('width: $f'));
+      }
+      expect(
+        CSS('width: MIN(VAR(--Gap), 2PX)').toString(),
+        equals('width: min(var(--Gap), 2px)'),
+      );
+    });
   });
 
   group('CSSMax / CSSMin', () {
@@ -864,17 +882,11 @@ void main() {
       expect(CSSLength(1) == CSSLength(2), isFalse);
     });
 
-    test(
-      'lengths backed by different non-calc functions are not equal',
-      () {
-        var a = CSSLength.fromFunction(CSSMax(['1px', '2px']));
-        var b = CSSLength.fromFunction(CSSMax(['3px', '4px']));
-        expect(a == b, isFalse);
-      },
-      skip:
-          'Bug: CSSLength.== compares `calc` (null for max/min) instead of '
-          '`function`, so any two max()/min() lengths are equal',
-    );
+    test('lengths backed by different non-calc functions are not equal', () {
+      var a = CSSLength.fromFunction(CSSMax(['1px', '2px']));
+      var b = CSSLength.fromFunction(CSSMax(['3px', '4px']));
+      expect(a == b, isFalse);
+    });
   });
 
   group('CSSNumber', () {
@@ -926,17 +938,11 @@ void main() {
       expect(CSSNumber(1) == CSSNumber(2), isFalse);
     });
 
-    test(
-      'numbers backed by different non-calc functions are not equal',
-      () {
-        var a = CSSNumber.fromFunction(CSSMax(['1', '2']));
-        var b = CSSNumber.fromFunction(CSSMin(['3', '4']));
-        expect(a == b, isFalse);
-      },
-      skip:
-          'Bug: CSSNumber.== compares `calc` (null for max/min) instead of '
-          '`function`, so any two max()/min() numbers are equal',
-    );
+    test('numbers backed by different non-calc functions are not equal', () {
+      var a = CSSNumber.fromFunction(CSSMax(['1', '2']));
+      var b = CSSNumber.fromFunction(CSSMin(['3', '4']));
+      expect(a == b, isFalse);
+    });
   });
 
   group('CSSColor', () {
@@ -1051,17 +1057,14 @@ void main() {
       expect(rgba.toString(), equals('rgb(1, 2, 3)'));
     });
 
-    test(
-      'RGBA alpha is clipped to [0, 1] and defaults to 1',
-      () {
-        expect(CSSColorRGBA(1, 2, 3, null).alpha, equals(1));
-        expect(CSSColorRGBA(1, 2, 3, 2.0).alpha, equals(1));
-        expect(CSSColorRGBA(1, 2, 3, -1.0).alpha, equals(0));
-      },
-      skip:
-          'Bug: `_clip(alpha, 0, 1, 1) as double` returns the int bound/'
-          'default on the VM, so the cast throws a TypeError',
-    );
+    test('RGBA alpha is clipped to [0, 1] and defaults to 1', () {
+      expect(CSSColorRGBA(1, 2, 3, null).alpha, equals(1));
+      expect(CSSColorRGBA(1, 2, 3, 2.0).alpha, equals(1));
+      expect(CSSColorRGBA(1, 2, 3, -1.0).alpha, equals(0));
+
+      var color = CSSColorRGBA(1, 2, 3, 0.5)..alpha = 3.0;
+      expect(color.alpha, equals(1));
+    });
   });
 
   group('CSSColorHEX / CSSColorHEXAlpha', () {
@@ -1196,19 +1199,17 @@ void main() {
       expect(CSSBorder.parse('solid').toString(), equals('solid'));
     });
 
-    test(
-      'borders with different values are not equal',
-      () {
-        expect(
-          CSSBorder.parse('1px solid red') ==
-              CSSBorder.parse('2px dotted blue'),
-          isFalse,
-        );
-      },
-      skip:
-          'Bug: CSSBorder does not override ==, so CSSValue.== treats every '
-          'CSSBorder as equal',
-    );
+    test('borders with different values are not equal', () {
+      expect(
+        CSSBorder.parse('1px solid red') == CSSBorder.parse('2px dotted blue'),
+        isFalse,
+      );
+
+      var a = CSSBorder.parse('1px solid red');
+      var b = CSSBorder.parse('1px solid red');
+      expect(a, equals(b));
+      expect(a.hashCode, equals(b.hashCode));
+    });
   });
 
   group('CSSBackground enums', () {
@@ -1387,17 +1388,74 @@ void main() {
       expect(CSSBackground.color(null).toString(), equals(''));
     });
 
-    test(
-      'named colors are accepted in the background shorthand',
-      () {
-        var css = CSS('background: red');
-        expect(css.toString(), equals('background: red'));
-      },
-      skip:
-          'Bug: the background dialect only knows rgb()/hex colors, so '
-          '`background: red` parses to a null value and the entry is '
-          'silently dropped (CSS renders as an empty string)',
-    );
+    test('named colors are accepted in the background shorthand', () {
+      var css = CSS('background: red');
+      expect(css.toString(), equals('background: red'));
+
+      String parsed(String s) => CSSBackground.parse(s).toString();
+
+      expect(parsed('transparent'), equals('transparent'));
+      // `blue` is also the start of this name:
+      expect(parsed('BlueViolet'), equals('blueviolet'));
+      expect(parsed('red url(a.png)'), equals('url("a.png") red'));
+      expect(parsed('url(a.png) red'), equals('url("a.png") red'));
+      expect(
+        parsed('url(a.png), url(b.png) red'),
+        equals('url("a.png"), url("b.png") red'),
+      );
+      expect(CSSBackground.parse('reddish'), isNull);
+    });
+
+    test('equality and hashCode', () {
+      final values = [
+        '#fff',
+        '#000',
+        'url(a.png)',
+        'url(b.png)',
+        'url(a.png) #fff',
+        'url(a.png) no-repeat',
+        'url(a.png) center',
+        'url(a.png) center / cover',
+        'url(a.png) fixed',
+        'url(a.png) border-box',
+        'url(a.png) border-box content-box',
+        'url(a.png), url(a.png)',
+        'linear-gradient(red, blue)',
+        'linear-gradient(red, green)',
+        'radial-gradient(red, blue)',
+      ];
+
+      for (var a in values) {
+        for (var b in values) {
+          var bgA = CSSBackground.parse(a)!;
+          var bgB = CSSBackground.parse(b)!;
+          expect(bgA == bgB, equals(a == b), reason: '$a == $b');
+          if (a == b) expect(bgA.hashCode, equals(bgB.hashCode), reason: a);
+        }
+      }
+    });
+
+    test('gradient parameters with functions', () {
+      for (var g in [
+        'linear-gradient(rgba(1, 2, 3, 0.5), var(--To) 50%)',
+        'linear-gradient(to left, hsl(1, 2%, 3%), #fff)',
+      ]) {
+        expect(CSS('background: $g').toString(), equals('background: $g'));
+      }
+    });
+
+    test('an invalid gradient is rejected fast', () {
+      // The time was exponential on the length of the parameters: with this
+      // length it never ended.
+      final params = 'a' * 200;
+      for (var s in [
+        'linear-gradient($params',
+        'linear-gradient($params) foo',
+        'linear-gradient(${'#fff, ' * 50}#fff) foo',
+      ]) {
+        expect(CSSBackground.parse(s), isNull);
+      }
+    }, timeout: Timeout(Duration(seconds: 10)));
   });
 
   group('CSSURL', () {

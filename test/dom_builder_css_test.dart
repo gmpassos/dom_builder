@@ -457,7 +457,15 @@ void main() {
       );
 
       var background = css.background!.value!;
-      expect(background, equals(CSSBackground.url(CSSURL('assets/foo.png'))));
+      expect(
+        background,
+        equals(
+          CSSBackground.url(
+            CSSURL('assets/foo.png'),
+            repeat: CSSBackgroundRepeat.noRepeat,
+          ),
+        ),
+      );
 
       expect(background.hasImages, isTrue);
       expect(background.imagesLength, equals(1));
@@ -484,7 +492,16 @@ void main() {
       );
 
       var background = css.background!.value!;
-      expect(background, equals(CSSBackground.url(CSSURL('assets/foo.png'))));
+      expect(
+        background,
+        equals(
+          CSSBackground.url(
+            CSSURL('assets/foo.png'),
+            repeat: CSSBackgroundRepeat.noRepeat,
+            color: CSSColor.parse('#f00'),
+          ),
+        ),
+      );
 
       expect(background.hasImages, isTrue);
       expect(background.imagesLength, equals(1));
@@ -513,7 +530,18 @@ void main() {
       );
 
       var background = css.background!.value!;
-      expect(background, equals(CSSBackground.url(CSSURL('assets/foo.png'))));
+      expect(
+        background,
+        equals(
+          CSSBackground.url(
+            CSSURL('assets/foo.png'),
+            position: 'center',
+            repeat: CSSBackgroundRepeat.noRepeat,
+            attachment: CSSBackgroundAttachment.fixed,
+            color: CSSColor.parse('#f00'),
+          ),
+        ),
+      );
 
       expect(background.hasImages, isTrue);
       expect(background.imagesLength, equals(1));
@@ -551,8 +579,8 @@ void main() {
         background,
         equals(
           CSSBackground.images([
-            CSSBackgroundImage.url(CSSURL('assets/foo.png')),
-            CSSBackgroundImage.url(CSSURL('assets/foo.png')),
+            CSSBackgroundImage.url(CSSURL('assets/foo1.png')),
+            CSSBackgroundImage.url(CSSURL('assets/foo2.png')),
           ]),
         ),
       );
@@ -590,8 +618,8 @@ void main() {
         background,
         equals(
           CSSBackground.images([
-            CSSBackgroundImage.url(CSSURL('assets/foo.png')),
-            CSSBackgroundImage.url(CSSURL('assets/foo.png')),
+            CSSBackgroundImage.url(CSSURL('assets/foo1.png')),
+            CSSBackgroundImage.url(CSSURL('assets/foo2.png')),
           ], CSSColor.parse('#00ff00')),
         ),
       );
@@ -717,7 +745,7 @@ void main() {
 
       expect(
         cssValue,
-        equals(CSSLength.fromFunction(CSSMax(['100px', '20px']))),
+        equals(CSSLength.fromFunction(CSSMax(['100vw', '20px']))),
       );
 
       var css2 = CSS('width: max( 100% )');
@@ -759,7 +787,7 @@ void main() {
 
       expect(
         cssValue,
-        equals(CSSLength.fromFunction(CSSMin(['100px', '20px']))),
+        equals(CSSLength.fromFunction(CSSMin(['100vw', '20px']))),
       );
 
       var css2 = CSS('width: min( 100% )');
