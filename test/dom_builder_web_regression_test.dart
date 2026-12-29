@@ -1,6 +1,8 @@
 @TestOn('browser')
 library;
 
+import 'dart:async';
+
 import 'package:dom_builder/dom_builder_web.dart';
 import 'package:test/test.dart';
 import 'package:web_utils/web_utils.dart' hide EventType;
@@ -39,6 +41,32 @@ void main() {
       expect(added!.length, equals(2));
       expect(element.querySelector('article'), isNotNull);
       expect(element.querySelector('span'), isNotNull);
+    });
+
+    // Only the subscriptions of DOM events were cancelled.
+    test('cancels the subscriptions of any stream', () {
+      for (final cancel in <void Function(DOMTreeMap<Node>, Element)>[
+        (treeMap, element) => treeMap.cancelSubscriptions(element),
+        (treeMap, element) => treeMap.dispose(),
+      ]) {
+        final (:element, :treeMap) = _generate($div(content: 'x'));
+
+        final controller = StreamController<int>.broadcast();
+        addTearDown(controller.close);
+
+        var clicks = 0;
+        treeMap.mapSubscriptions(element, [
+          controller.stream.listen((_) {}),
+          element.onClick.listen((_) => clicks++),
+        ]);
+        expect(controller.hasListener, isTrue);
+
+        cancel(treeMap, element);
+
+        expect(controller.hasListener, isFalse);
+        (element as HTMLElement).click();
+        expect(clicks, equals(0));
+      }
     });
   });
 

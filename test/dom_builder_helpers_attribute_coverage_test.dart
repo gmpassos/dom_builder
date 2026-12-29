@@ -53,31 +53,33 @@ void main() {
       );
     });
 
-    test(
-      'parseHTML: thead is kept',
-      () {
-        expect(
-          parseHTML('<thead><tr><td>x</td></tr></thead>')!.single.buildHTML(),
-          equals('<thead><tr><td>x</td></tr></thead>'),
-        );
-      },
-      skip:
-          'Bug: the dependent-tag RegExp says `thread` instead of `thead`, '
-          'so `<thead>` is parsed outside a table and reduced to its text.',
-    );
+    test('parseHTML: thead is kept', () {
+      expect(
+        parseHTML('<thead><tr><td>x</td></tr></thead>')!.single.buildHTML(),
+        equals('<thead><tr><td>x</td></tr></thead>'),
+      );
+    });
 
-    test(
-      'parseHTML: a lone tr is parsed',
-      () {
+    test('parseHTML: a lone tr is parsed', () {
+      expect(
+        parseHTML('<tr><td>x</td></tr>')!.single.buildHTML(),
+        equals('<tr><td>x</td></tr>'),
+      );
+    });
+
+    test('parseHTML: all the table-dependent siblings are kept', () {
+      for (var nodes in [
+        ['<td>1</td>', '<th>2</th>'],
+        ['<tr><td>1</td></tr>', '<tr><td>2</td></tr>'],
+        ['<thead></thead>', '<tbody></tbody>', '<tfoot></tfoot>'],
+        ['<tbody></tbody>', '<tbody></tbody>'],
+      ]) {
         expect(
-          parseHTML('<tr><td>x</td></tr>')!.single.buildHTML(),
-          equals('<tr><td>x</td></tr>'),
+          parseHTML(' ${nodes.join()} ')!.map((e) => e.buildHTML()),
+          equals(nodes),
         );
-      },
-      skip:
-          'Bug: `tr` matches the dependent-tag RegExp but no branch assigns '
-          '`parsed`, throwing LateInitializationError.',
-    );
+      }
+    });
 
     test('\$htmlRoot', () {
       expect($htmlRoot(null), isNull);
@@ -869,16 +871,10 @@ void main() {
       expect(v.getAttributeValue(DOMContext(), treeMap), equals('x-FOO'));
     });
 
-    test(
-      'a query block without a tree map resolves to nothing',
-      () {
-        var v = DOMAttributeValueTemplate('x-{{#foo}}');
-        expect(v.getAttributeValue(DOMContext()), equals('x-'));
-      },
-      skip:
-          'Bug: without a treeMap the elementProvider returns null and '
-          'DOMTemplateBlockQuery.build applies `!` to it (TypeError).',
-    );
+    test('a query block without a tree map resolves to nothing', () {
+      var v = DOMAttributeValueTemplate('x-{{#foo}}');
+      expect(v.getAttributeValue(DOMContext()), equals('x-'));
+    });
 
     test('setAttributeValue re-parses the template', () {
       var v = DOMAttributeValueTemplate('{{a}}');
@@ -1011,15 +1007,11 @@ void main() {
       expect(v.asAttributeValue, equals('a c'));
     });
 
-    test(
-      'equalsAttributeValue ignores order',
-      () {
-        expect(set('a b c').equalsAttributeValue('c b a'), isTrue);
-      },
-      skip:
-          'Bug: `isEqualsSet` (swiss_knife) compares iteration order, so a '
-          'set-valued attribute (`class`) is order-sensitive.',
-    );
+    test('equalsAttributeValue ignores order', () {
+      expect(set('a b c').equalsAttributeValue('c b a'), isTrue);
+      expect(set('a b c').equalsAttributeValue('c b d'), isFalse);
+      expect(set('a b c').equalsAttributeValue('c b'), isFalse);
+    });
 
     test('toString', () {
       expect(

@@ -124,8 +124,7 @@ final List<_Case> _cases = [
     read: (e) => (e as HTMLOptionElement).disabled,
     reflects: true,
   ),
-  // (`<optgroup disabled>` is in the `<select>` group: a parsed `<optgroup>`
-  // fails, see the skipped test there.)
+  // (`<optgroup disabled>` is in the `<select>` group.)
   (
     name: 'selected',
     label: '<option>',
@@ -671,32 +670,25 @@ void main() {
       expect(s.value, equals('b'));
     });
 
-    test(
-      'optgroups: selected inside groups, disabled group',
-      () {
-        final s = select(
-          '<optgroup label="Europe" disabled="false">'
-          '<option value="pt" selected="false">PT</option>'
-          '<option value="fr" selected="true">FR</option>'
-          '</optgroup>'
-          '<optgroup label="Asia" disabled="true">'
-          '<option value="jp">JP</option>'
-          '</optgroup>',
-        );
-        final groups = s.querySelectorAll('optgroup');
-        expect((groups.item(0)! as HTMLOptGroupElement).disabled, isFalse);
-        expect((groups.item(1)! as HTMLOptGroupElement).disabled, isTrue);
-        expect(s.options.length, equals(3));
-        expect(s.value, equals('fr'));
-        expect(_selectedValues(s), equals(['fr']));
-        // An option in a disabled group is disabled:
-        expect(
-          s.querySelector('option[value="jp"]')!.matches(':disabled'),
-          true,
-        );
-      },
-      skip: 'Bug: a parsed `<select>` maps every child with `OPTIONElement.from`, which throws "Not a option tag" for an `<optgroup>`',
-    );
+    test('optgroups: selected inside groups, disabled group', () {
+      final s = select(
+        '<optgroup label="Europe" disabled="false">'
+        '<option value="pt" selected="false">PT</option>'
+        '<option value="fr" selected="true">FR</option>'
+        '</optgroup>'
+        '<optgroup label="Asia" disabled="true">'
+        '<option value="jp">JP</option>'
+        '</optgroup>',
+      );
+      final groups = s.querySelectorAll('optgroup');
+      expect((groups.item(0)! as HTMLOptGroupElement).disabled, isFalse);
+      expect((groups.item(1)! as HTMLOptGroupElement).disabled, isTrue);
+      expect(s.options.length, equals(3));
+      expect(s.value, equals('fr'));
+      expect(_selectedValues(s), equals(['fr']));
+      // An option in a disabled group is disabled:
+      expect(s.querySelector('option[value="jp"]')!.matches(':disabled'), true);
+    });
 
     test('<optgroup disabled> value forms (outside a parsed select)', () {
       for (final (attr, on) in [

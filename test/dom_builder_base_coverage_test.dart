@@ -153,16 +153,10 @@ void main() {
       expect(nodes[1].buildHTML(), equals('<hr>'));
     });
 
-    test(
-      'parseNodes of a mixed list skips a direct helper that throws',
-      () {
-        var nodes = DOMNode.parseNodes(['a', $h]);
-        expect(nodes.length, equals(1));
-      },
-      skip:
-          'Bug: `_parseListNodes` casts the `null` returned by `_parseNode` '
-          'to `Iterable<DOMNode>` and throws a TypeError',
-    );
+    test('parseNodes of a mixed list skips a direct helper that throws', () {
+      var nodes = DOMNode.parseNodes(['a', $h]);
+      expect(nodes.length, equals(1));
+    });
 
     test('parseNodes accepts AsDOMNode and AsDOMElement', () {
       var nodes = DOMNode.parseNodes([_AsNode(), _AsElement()]);
@@ -540,17 +534,12 @@ void main() {
       );
     });
 
-    test(
-      'equals compares TemplateNode contents by value',
-      () {
-        DOMElement withTemplate() =>
-            $div(content: [TemplateNode(DOMTemplate.parse('{{a}}'))]);
-        expect(withTemplate().equals(withTemplate()), isTrue);
-      },
-      skip:
-          'Bug: `TemplateNode.equals` compares `template` with `==`, but '
-          '`DOMTemplate` has identity equality, so equal templates differ',
-    );
+    test('equals compares TemplateNode contents by value', () {
+      DOMElement withTemplate([String template = '{{a}}']) =>
+          $div(content: [TemplateNode(DOMTemplate.parse(template))]);
+      expect(withTemplate().equals(withTemplate()), isTrue);
+      expect(withTemplate().equals(withTemplate('{{b}}')), isFalse);
+    });
 
     test('objectHashcode', () {
       expect(DOMElement.objectHashcode(null), equals(0));
@@ -773,21 +762,14 @@ void main() {
       );
     });
 
-    test(
-      'TABLEElement content of a typed list of package `html` elements',
-      () {
-        var parts = _htmlTableChildren('<tbody><tr><td>B</td></tr></tbody>');
-        var table = TABLEElement(content: parts);
-        expect(
-          table.buildHTML(),
-          equals('<table><tbody><tr><td>B</td></tr></tbody></table>'),
-        );
-      },
-      skip:
-          'Bug: `createTableContent` calls `firstWhere(orElse: () => null)` '
-          'on the caller list, which throws a TypeError for any list with a '
-          'non-nullable element type (`List<Element>`, `List<Object>`)',
-    );
+    test('TABLEElement content of a typed list of package `html` elements', () {
+      var parts = _htmlTableChildren('<tbody><tr><td>B</td></tr></tbody>');
+      var table = TABLEElement(content: parts);
+      expect(
+        table.buildHTML(),
+        equals('<table><tbody><tr><td>B</td></tr></tbody></table>'),
+      );
+    });
 
     test('TABLEElement content mixing `html` element and text nodes', () {
       var tbody = _htmlTableChildren('<tbody><tr><td>B</td></tr></tbody>')[0];
@@ -802,19 +784,13 @@ void main() {
       );
     });
 
-    test(
-      'TABLEElement keeps a single non-list content',
-      () {
-        var table = TABLEElement(content: TBODYElement(rows: 'b'));
-        expect(
-          table.buildHTML(),
-          equals('<table><tbody><tr><td>b</td></tr></tbody></table>'),
-        );
-      },
-      skip:
-          'Bug: `createTableContent` drops a non-list `content` and builds '
-          '`createTableEntry(body)` instead (an empty table here)',
-    );
+    test('TABLEElement keeps a single non-list content', () {
+      var table = TABLEElement(content: TBODYElement(rows: 'b'));
+      expect(
+        table.buildHTML(),
+        equals('<table><tbody><tr><td>b</td></tr></tbody></table>'),
+      );
+    });
 
     test('tbody with a single non-iterable row', () {
       var tbody = TBODYElement(rows: 'cell');

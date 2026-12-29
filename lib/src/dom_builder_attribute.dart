@@ -660,8 +660,9 @@ class DOMAttributeValueSet extends DOMAttributeValueCollection {
   @override
   bool equalsAttributeValue(Object? value) {
     if (value == null) return !hasAttributeValue;
-    var valuesSet = Set.from(parseListOfStrings(value, delimiterPattern));
-    return isEqualsSet(_values, valuesSet);
+    var valuesSet = parseListOfStrings(value, delimiterPattern).toSet();
+    // Not `isEqualsSet`, that also compares the order.
+    return _values.length == valuesSet.length && _values.containsAll(valuesSet);
   }
 
   @override

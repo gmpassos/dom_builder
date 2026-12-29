@@ -270,8 +270,6 @@ class DSX<T extends Object> {
       _keyToDSK[dsx._key] ??= WeakReference(dsx);
       _notManagedDSXs.add(dsx);
 
-      print('primitive> $dsx > $objSource ; $obj');
-
       return dsx;
     }
 

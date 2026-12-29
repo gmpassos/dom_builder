@@ -270,9 +270,10 @@ class DOMNode implements AsDOMNode {
 
       if (node is DOMNode) {
         nodes.add(node);
-      } else {
-        nodes.addAll(node as Iterable<DOMNode>);
+      } else if (node is Iterable<DOMNode>) {
+        nodes.addAll(node);
       }
+      // `null`: a direct helper that failed (already logged by `_parseNode`).
     }
 
     return nodes;
@@ -1685,7 +1686,8 @@ class TemplateNode extends DOMNode with WithValue {
       identical(this, other) ||
       other is TemplateNode &&
           runtimeType == other.runtimeType &&
-          template == other.template;
+          // By the code of the template: `DOMTemplate` doesn't override `==`.
+          template.toString() == other.template.toString();
 
   @override
   TemplateNode copy() {
@@ -3762,12 +3764,40 @@ class SELECTElement extends DOMElement {
       _checkTag('select', entry);
       return SELECTElement(
         attributes: entry._attributes,
-        options: OPTIONElement.toOptions(entry.content),
+        options: entry.content,
         commented: entry.isCommented,
       );
     }
 
     return null;
+  }
+
+  static bool _isOptGroup(Object? node) =>
+      node is DOMElement && node.tag == 'optgroup';
+
+  /// Converts [options] to the nodes of a `<select>`: [OPTIONElement]s, as
+  /// [OPTIONElement.toOptions], and the `<optgroup>`s. Used by the constructor
+  /// and by [addOption] and [addOptions].
+  static List<DOMElement> _toContent(Object? options) {
+    if (options is! Iterable) {
+      var optGroup = _toOptGroup(options);
+      return optGroup != null ? [optGroup] : OPTIONElement.toOptions(options);
+    }
+
+    return options
+        .map((e) => _toOptGroup(e) ?? OPTIONElement.from(e))
+        .nonNulls
+        .toList();
+  }
+
+  /// Returns [entry] as an `<optgroup>` element, or `null` if it's not one.
+  /// Used by [_toContent].
+  static DOMElement? _toOptGroup(Object? entry) {
+    if (_domHTML.isHtmlNode(entry)) {
+      if (_domHTML.getNodeTag(entry) != 'optgroup') return null;
+      entry = _domHTML.toDOMNode(entry);
+    }
+    return _isOptGroup(entry) ? entry as DOMElement : null;
   }
 
   SELECTElement({
@@ -3795,26 +3825,32 @@ class SELECTElement extends DOMElement {
            if (multiple != null && multiple) 'multiple': true,
            if (disabled) 'disabled': disabled,
          },
-         content: OPTIONElement.toOptions(options),
+         content: _toContent(options),
        );
 
   @override
   SELECTElement copy() {
     return SELECTElement(
       attributes: attributes,
-      options: content,
+      options: copyContent(),
       commented: isCommented,
     );
   }
 
   bool get hasOptions => isNotEmptyContent;
 
+  /// The options, including the ones inside an `<optgroup>`.
   List<OPTIONElement> get options =>
-      content?.whereType<OPTIONElement>().toList() ?? [];
+      content
+          ?.expand<DOMNode>((e) => _isOptGroup(e) ? e.content ?? [] : [e])
+          .whereType<OPTIONElement>()
+          .toList() ??
+      [];
 
-  void addOption(Object? option) => add(OPTIONElement.from(option));
+  void addOption(Object? option) =>
+      add(_toOptGroup(option) ?? OPTIONElement.from(option));
 
-  void addOptions(Object? options) => addAll(OPTIONElement.toOptions(options));
+  void addOptions(Object? options) => addAll(_toContent(options));
 
   OPTIONElement? getOption(Object? option) {
     if (option == null) return null;
@@ -3834,7 +3870,7 @@ class SELECTElement extends DOMElement {
   }
 
   OPTIONElement? get selectedOption =>
-      content?.whereType<OPTIONElement>().firstWhereOrNull((e) => e.selected);
+      options.firstWhereOrNull((e) => e.selected);
 
   String? get selectedValue => selectedOption?.value;
 
@@ -4114,28 +4150,22 @@ List createTableContent(
 
   if (content is List) {
     if (listMatchesAll(content, (dynamic e) => _domHTML.isHtmlNode(e))) {
-      var caption = content.firstWhere(
-        (e) => _domHTML.getNodeTag(e) == 'caption',
-        orElse: () => null,
-      );
-      var thread = content.firstWhere(
-        (e) => _domHTML.getNodeTag(e) == 'thead',
-        orElse: () => null,
-      );
-      var tfoot = content.firstWhere(
-        (e) => _domHTML.getNodeTag(e) == 'tfoot',
-        orElse: () => null,
-      );
-      var tbody = content.firstWhere(
-        (e) => _domHTML.getNodeTag(e) == 'tbody',
-        orElse: () => null,
+      // `List<Object?>`: `firstWhere` of the caller's list, that can be a
+      // `List<Element>`, doesn't accept an `orElse` that returns `null`.
+      final nodes = List<Object?>.of(content);
+
+      DOMNode? findByTag(String tag) => DOMNode.from(
+        nodes.firstWhere(
+          (e) => _domHTML.getNodeTag(e) == tag,
+          orElse: () => null,
+        ),
       );
 
       var list = <DOMNode?>[
-        DOMNode.from(caption),
-        DOMNode.from(thread),
-        DOMNode.from(tbody),
-        DOMNode.from(tfoot),
+        findByTag('caption'),
+        findByTag('thead'),
+        findByTag('tbody'),
+        findByTag('tfoot'),
       ].nonNulls.toList();
 
       return list;
@@ -4143,7 +4173,7 @@ List createTableContent(
       return content.map((e) => createTableEntry(e)).toList();
     }
   } else {
-    return [createTableEntry(body)];
+    return [createTableEntry(content)];
   }
 }
 

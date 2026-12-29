@@ -1,3 +1,40 @@
+## 3.3.4
+
+- `DOMGeneratorWebImpl.cancelEventSubscriptions` and `DOMGeneratorDartHTMLImpl.cancelEventSubscriptions`: cancel any
+  `StreamSubscription`. Only the ones of mouse events were cancelled (with `package:web`, of any JS object, as the
+  extension types are erased): another subscription mapped to an element (`DOMTreeMap.mapSubscriptions`) continued
+  active after `cancelSubscriptions`, `dispose` or the purge of its element, and kept its listener in memory.
+
+- CSS:
+  - `background` with a named color (`red`, `transparent`, `url(a.png) red`): it was dropped.
+  - A gradient with any function in its parameters (`var(...)`, `hsl(...)`): it was dropped. An invalid gradient is
+    rejected fast: the time was exponential on its length (seconds for 24 characters).
+  - `calc(...)`: a negative number (`calc(-10px)`), a `-` in a name and an operator inside parentheses
+    (`calc(var(--gap) * 2)`) are not split as an operation, which generated an invalid value.
+  - `calc(...)`, `max(...)` and `min(...)`: the case of a custom property name is kept (`var(--Gap)`).
+  - `width : 10px`: a space before the `:` made the value `initial`.
+  - `CSS.put` (and the setters) with a value that can't be parsed throws no `TypeError`: the entry is removed.
+  - An invalid `DOMContext-original-value` comment throws no `TypeError`: the resolved value is kept.
+  - `CSSColorRGBA` and `CSSColorHEXAlpha` with an alpha out of `0..1`, or `null`, throw no `TypeError` on the VM.
+  - `==` and `hashCode`: any two `CSSBorder`s, or `CSSBackground`s, were equal, and also any two lengths or numbers
+    of a `max(...)`/`min(...)`. Added to `CSSBackgroundImage` and `CSSBackgroundGradient`.
+- HTML:
+  - `parseHTML` (`$html`): `<thead>` lost its tags, and `<tr>` threw a `LateInitializationError`. All the siblings
+    are returned: only the first of `<td>1</td><td>2</td>`, or of 2 `<tr>`, was.
+  - `SELECTElement`: accepts `<optgroup>` (parsing one threw). `options`, and the selection, include the options
+    inside the groups. `copy()` copies the options, that were shared with the copy.
+  - `TABLEElement`: a `content` that is a single node was ignored, and a typed list of HTML elements threw.
+  - `DOMNode.parseNodes`: a direct helper that fails inside a list is skipped (it threw).
+  - `TemplateNode.equals`: compares the templates by their code, not by identity.
+  - The order of the values of a set attribute (`class`) is ignored by `equalsAttributeValue`.
+- Templates:
+  - `{{f.name}}`, where `f` is a function that doesn't accept a `String` (`Function()`, `Function(Map?)`), resolves
+    to nothing (it threw).
+  - `{{#id}}` without an element for the query resolves to nothing (it threw).
+- `DSX`: removed a debug `print` of each value.
+- Tests: enabled 19 of the 20 tests skipped for a known bug, corrected expectations that only passed because of the
+  CSS `==`, and new ones for the fixes above and for code without coverage.
+
 ## 3.3.3
 
 - Dependencies:

@@ -557,7 +557,7 @@ class CSSEntry<V extends CSSValue> {
       return CSSEntry<V>(name, value as V, comment: comment);
     } else if (value is String) {
       var cssValue = CSSValue.parseByName(value, name);
-      return CSSEntry<V>(name, cssValue as V, comment: comment);
+      return CSSEntry<V>(name, cssValue as V?, comment: comment);
     }
 
     return null;
@@ -567,13 +567,13 @@ class CSSEntry<V extends CSSValue> {
     String entry, [
     String? comment,
   ]) {
-    var idx = entry.indexOf(pairDelimiter);
-    if (idx < 0) return null;
+    var delimiter = pairDelimiter.firstMatch(entry);
+    if (delimiter == null) return null;
 
-    var name = normalizeName(entry.substring(0, idx));
+    var name = normalizeName(entry.substring(0, delimiter.start));
     if (name == null) return null;
 
-    var value = entry.substring(idx + 1).trim();
+    var value = entry.substring(delimiter.end).trim();
 
     var cssValue = CSSValue.from(value, name) as V?;
 
@@ -587,9 +587,12 @@ class CSSEntry<V extends CSSValue> {
       }
 
       if (originalValueStr.isNotEmpty) {
-        var originalValue = CSSValue.from(originalValueStr, name) as V;
-        cssValue = originalValue;
-        comment = null;
+        var originalValue = CSSValue.from(originalValueStr, name) as V?;
+        // If it can't be parsed, keeps the resolved value and the comment.
+        if (originalValue != null) {
+          cssValue = originalValue;
+          comment = null;
+        }
       }
     }
 
@@ -837,8 +840,16 @@ class CSSCalc extends CSSFunction {
     multiLine: false,
   );
 
+  /// Splits an expression at its first operator: `a`, the operator and `b`.
+  ///
+  /// These are part of `a`, and not an operator:
+  /// - Its sign: `-10px`.
+  /// - Anything inside parentheses: `var(--gap)`.
+  /// - A `-` before a letter, as in an identifier: `fit-content`.
   static final RegExp patternExpressionOperation = RegExp(
-    r'^\s*(.*?)\s*([*/+-])\s*(.*?)\s*$',
+    r'^\s*((?!\s)[+-]?'
+    r'(?:\((?:[^()]|\([^()]*\))*\)|[^()*/+-]|-(?=[a-z_]))+?)'
+    r'\s*([*/+]|-(?![a-z_]))\s*(.*?)\s*$',
     caseSensitive: false,
     multiLine: false,
   );
@@ -865,7 +876,7 @@ class CSSCalc extends CSSFunction {
 
   static CSSCalc? parse(String? calc) {
     if (calc == null) return null;
-    calc = calc.trim().toLowerCase();
+    calc = _toLowerCaseCSS(calc.trim());
     if (calc.isEmpty) return null;
 
     var match = pattern.firstMatch(calc);
@@ -1013,7 +1024,7 @@ class CSSMax extends CSSFunction {
 
   static CSSMax? parse(String? s) {
     if (s == null) return null;
-    s = s.trim().toLowerCase();
+    s = _toLowerCaseCSS(s.trim());
     if (s.isEmpty) return null;
 
     var match = pattern.firstMatch(s);
@@ -1143,7 +1154,7 @@ class CSSMin extends CSSFunction {
 
   static CSSMin? parse(String? s) {
     if (s == null) return null;
-    s = s.trim().toLowerCase();
+    s = _toLowerCaseCSS(s.trim());
     if (s.isEmpty) return null;
 
     var match = pattern.firstMatch(s);
@@ -1538,7 +1549,7 @@ class CSSLength extends CSSValue {
       (other is CSSLength &&
           value == other.value &&
           unit == other.unit &&
-          calc == other.calc);
+          function == other.function);
 
   @override
   int get hashCode => isFunction ? super.hashCode : value.hashCode ^ unit.index;
@@ -1630,7 +1641,9 @@ class CSSNumber extends CSSValue {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is CSSNumber && _value == other._value && calc == other.calc);
+      (other is CSSNumber &&
+          _value == other._value &&
+          function == other.function);
 
   @override
   int get hashCode => isFunction ? super.hashCode : _value.hashCode;
@@ -1847,7 +1860,7 @@ class CSSColorRGBA extends CSSColorRGB {
   double _alpha;
 
   CSSColorRGBA(super.red, super.green, super.blue, double? alpha)
-    : _alpha = _normalizeDouble(_clip(alpha, 0, 1, 1) as double);
+    : _alpha = _normalizeDouble(_clip(alpha, 0.0, 1.0, 1.0) as double);
 
   static CSSColorRGBA? from(Object? color) =>
       CSSColorRGB.from(color) as CSSColorRGBA?;
@@ -1858,7 +1871,7 @@ class CSSColorRGBA extends CSSColorRGB {
   double get alpha => _alpha;
 
   set alpha(double value) {
-    _alpha = _normalizeDouble(_clip(value, 0, 1, 1) as double);
+    _alpha = _normalizeDouble(_clip(value, 0.0, 1.0, 1.0) as double);
   }
 
   @override
@@ -1996,7 +2009,7 @@ class CSSColorHEXAlpha extends CSSColorHEX {
     int super.green,
     int super.blue,
     double alpha,
-  ) : _alpha = _normalizeDouble(_clip(alpha, 0, 1, 1) as double),
+  ) : _alpha = _normalizeDouble(_clip(alpha, 0.0, 1.0, 1.0) as double),
       super._();
 
   static CSSColorHEXAlpha? from(Object? color) =>
@@ -2008,7 +2021,7 @@ class CSSColorHEXAlpha extends CSSColorHEX {
   double get alpha => _alpha;
 
   set alpha(double value) {
-    _alpha = _normalizeDouble(_clip(value, 0, 1, 1) as double);
+    _alpha = _normalizeDouble(_clip(value, 0.0, 1.0, 1.0) as double);
   }
 
   @override
@@ -2372,6 +2385,17 @@ class CSSBorder extends CSSValue {
     var colorStr = color != null ? ' $color' : '';
     return '$sizeStr$borderStyleName$colorStr';
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CSSBorder &&
+          size == other.size &&
+          style == other.style &&
+          color == other.color);
+
+  @override
+  int get hashCode => Object.hash(size, style, color);
 }
 
 enum CSSBackgroundRepeat { repeat, repeatX, repeatY, noRepeat, space, round }
@@ -2483,13 +2507,17 @@ RegExpDialect _regexpBackgroundDialect = RegExpDialect(
     'pos_pair': r'$pos(?:\s+$pos)?',
     'color_rgba': r'(?:rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*(?:,\s*$d\s*)?\))',
     'color_hex': r'#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})',
-    'color': r'(?:$color_rgba|$color_hex)',
+    'color_name': '(?:${CSSColorName.colorsNames.keys.join('|')})',
+    'color': r'(?:$color_rgba|$color_hex|$color_name)',
     'quote': r'''(?:"[^"]*"|'[^']*')''',
     'url': r'''(?:url\(\s*(?:$quote|[^\)]*?)\s*\))''',
     'gradient_type': r'(?:linear-gradient|radial-gradient|repeating-linear-gradient|repeating-radial-gradient)',
-    'gradient': r'''(?:$gradient_type\(\s*(?:$color|[^\(\)]+?)+\s*\))''',
-    'gradient_capture':
-        r'''(?:($gradient_type)\(\s*((?:$color|[^\(\)]+?)+)\s*\))''',
+    // Any text, with functions like `rgb(...)` and `var(...)`. The alternatives
+    // never match the same text: if they did, the time to reject an invalid
+    // gradient would be exponential.
+    'gradient_params': r'(?:[^\(\)]|\([^\(\)]*\))+',
+    'gradient': r'(?:$gradient_type\($gradient_params\))',
+    'gradient_capture': r'(?:($gradient_type)\(\s*($gradient_params)\))',
     'attachment': r'(?:scroll|fixed|local)',
     'box': r'(?:border-box|padding-box|content-box)',
     // Longest first: `repeat` would otherwise match the start of `repeat-x`.
@@ -2521,6 +2549,17 @@ class CSSBackgroundGradient {
   String toString() {
     return '$type(${parameters.join(', ')})';
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CSSBackgroundGradient &&
+          type == other.type &&
+          ListEquality<String>().equals(parameters, other.parameters));
+
+  @override
+  int get hashCode =>
+      Object.hash(type, ListEquality<String>().hash(parameters));
 }
 
 class CSSBackgroundImage {
@@ -2723,6 +2762,31 @@ class CSSBackgroundImage {
 
     return s;
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CSSBackgroundImage &&
+          url == other.url &&
+          gradient == other.gradient &&
+          origin == other.origin &&
+          clip == other.clip &&
+          attachment == other.attachment &&
+          repeat == other.repeat &&
+          position == other.position &&
+          size == other.size);
+
+  @override
+  int get hashCode => Object.hash(
+    url,
+    gradient,
+    origin,
+    clip,
+    attachment,
+    repeat,
+    position,
+    size,
+  );
 }
 
 /// A [CSS] background value.
@@ -2880,6 +2944,22 @@ class CSSBackground extends CSSValue {
 
     return '';
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CSSBackground &&
+          color == other.color &&
+          ListEquality<CSSBackgroundImage>().equals(
+            _images ?? const [],
+            other._images ?? const [],
+          ));
+
+  @override
+  int get hashCode => Object.hash(
+    color,
+    ListEquality<CSSBackgroundImage>().hash(_images ?? const []),
+  );
 }
 
 /// A [CSS] `url(...)` value.
@@ -2947,6 +3027,16 @@ class CSSURL extends CSSValue {
   @override
   int get hashCode => url.hashCode;
 }
+
+final RegExp _regexpCustomPropertyName = RegExp(r'--[\w-]+');
+
+/// Converts [s] to lower case, except the names of the custom properties
+/// (`--Foo`), that are case-sensitive. Used to parse the `calc(...)`,
+/// `max(...)` and `min(...)` functions.
+String _toLowerCaseCSS(String s) => s.splitMapJoin(
+  _regexpCustomPropertyName,
+  onNonMatch: (s) => s.toLowerCase(),
+);
 
 int _parseHex(String hex) => int.parse(hex, radix: 16);
 

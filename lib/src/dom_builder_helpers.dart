@@ -59,8 +59,10 @@ final RegExp _regexpPossiblyHtmlEntity = RegExp(r'&#?\w+;');
 bool possiblyWithHTMLEntity(String? s) =>
     s != null && s.contains('&') && s.contains(_regexpPossiblyHtmlEntity);
 
+/// The tags that an HTML parser ignores if outside a `<table>`. Used by
+/// [parseHTML].
 final RegExp _regexpDependentTag = RegExp(
-  r'^\s*<(tbody|thread|tfoot|tr|td|th)\W',
+  r'^\s*<(tbody|thead|tfoot|tr|td|th)\W',
   multiLine: false,
 );
 
@@ -70,30 +72,28 @@ List<DOMNode>? parseHTML(String? html) {
 
   var dependentTagMatch = _regexpDependentTag.firstMatch(html);
 
+  Object? parsed;
+
   if (dependentTagMatch != null) {
-    var dependentTagName = dependentTagMatch.group(1)!.toLowerCase();
+    // Parsed inside a table, to then use all the nodes of their parent:
+    var (tableHTML, parentTag) = switch (dependentTagMatch.group(1)) {
+      'td' || 'th' => ('<tbody><tr>$html</tr></tbody>', 'tr'),
+      'tr' => ('<tbody>$html</tbody>', 'tbody'),
+      _ => (html, 'table'),
+    };
 
-    late Object parsed;
-    if (dependentTagName == 'td' || dependentTagName == 'th') {
-      parsed = _domHTML.parse(
-        '<table><tbody><tr></tr>\n$html\n</tbody></table>',
-      )!;
-    } else if (dependentTagName == 'tbody' ||
-        dependentTagName == 'thead' ||
-        dependentTagName == 'tfoot') {
-      parsed = _domHTML.parse('<table>\n$html\n</table>')!;
+    parsed = _domHTML.querySelector(
+      _domHTML.parse('<table>$tableHTML</table>'),
+      parentTag,
+    );
+  } else {
+    parsed = _domHTML.parse(html);
+
+    if (parsed is DOMNode) {
+      return <DOMNode>[parsed];
+    } else if (parsed is List<DOMNode>) {
+      return parsed;
     }
-
-    var node = _domHTML.querySelector(parsed, dependentTagName);
-    return [DOMNode.from(node)!];
-  }
-
-  var parsed = _domHTML.parse(html);
-
-  if (parsed is DOMNode) {
-    return <DOMNode>[parsed];
-  } else if (parsed is List<DOMNode>) {
-    return parsed;
   }
 
   var parsedNodes = _domHTML.getChildrenNodes(parsed);

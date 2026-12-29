@@ -41,8 +41,6 @@ abstract class DOMTemplate {
       return o.entries
           .map((e) => '${objectToString(e.key)}: ${objectToString(e.value)}')
           .join('');
-    } else if (o is Iterable) {
-      return o.map(objectToString).join('');
     } else {
       return o.toString();
     }
@@ -600,7 +598,8 @@ class DOMTemplateVariable {
     } else if (context is DSX) {
       var object = context.object;
       return object;
-    } else if (context is Function) {
+    } else if (context is Function(String)) {
+      // Not a `Function()` or a `Function(Map?)`: they don't accept the key.
       var ret = context(key);
       return ret;
     }
@@ -977,7 +976,7 @@ class DOMTemplateBlockQuery extends DOMTemplateNode {
     IntlMessageResolver? intlMessageResolver,
   }) {
     if (elementProvider == null) return '';
-    var element = elementProvider(query)!;
+    var element = elementProvider(query);
 
     if (element == null) {
       return null;
